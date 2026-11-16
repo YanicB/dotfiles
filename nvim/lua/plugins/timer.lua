@@ -1,105 +1,12 @@
--- Countdown timer shown in the statusline
-local M = {}
-
-local timer = nil
-local end_time = nil
-local label = nil
-
--- Parse durations like "25", "25m", "90s", "1h30m" into seconds (bare number = minutes)
-local function parse_duration(input)
-    input = input:gsub("%s+", "")
-    if input:match("^%d+$") then
-        return tonumber(input) * 60
-    end
-    local total = 0
-    for num, unit in input:gmatch("(%d+)([hms])") do
-        total = total + tonumber(num) * ({ h = 3600, m = 60, s = 1 })[unit]
-    end
-    return total > 0 and total or nil
-end
-
-local function format_time(secs)
-    local h = math.floor(secs / 3600)
-    local m = math.floor(secs % 3600 / 60)
-    local s = secs % 60
-    if h > 0 then
-        return string.format("%d:%02d:%02d", h, m, s)
-    end
-    return string.format("%02d:%02d", m, s)
-end
-
-local function remaining()
-    return math.max(0, end_time - os.time())
-end
-
--- Statusline component (empty when no timer is running)
-function M.status()
-    if not end_time then
-        return ""
-    end
-    local text = "󰔛 " .. format_time(remaining())
-    return label and (text .. " " .. label) or text
-end
-
-function M.stop(silent)
-    if timer then
-        timer:stop()
-        timer:close()
-        timer = nil
-    end
-    end_time = nil
-    label = nil
-    vim.cmd.redrawstatus()
-    if not silent then
-        vim.notify("Timer stopped", vim.log.levels.INFO)
-    end
-end
-
-local function finish()
-    local msg = label and ("Timer done: " .. label) or "Timer done"
-    M.stop(true)
-    vim.notify(msg, vim.log.levels.WARN)
-end
-
-function M.start()
-    local ok, input = pcall(vim.fn.input, { prompt = "Timer (e.g. 25, 90s, 1h30m): ", cancelreturn = "" })
-    if not ok or input == "" then
-        return
-    end
-
-    -- Optional label after the duration: "25m write tests"
-    local duration, text = input:match("^%s*(%S+)%s*(.-)%s*$")
-    local secs = parse_duration(duration)
-    if not secs then
-        vim.notify("Invalid duration: " .. duration, vim.log.levels.ERROR)
-        return
-    end
-
-    M.stop(true)
-    end_time = os.time() + secs
-    label = text ~= "" and text or nil
-
-    timer = vim.uv.new_timer()
-    timer:start(1000, 1000, vim.schedule_wrap(function()
-        if remaining() == 0 then
-            finish()
-        else
-            vim.cmd.redrawstatus()
-        end
-    end))
-    vim.cmd.redrawstatus()
-    vim.notify("Timer started: " .. format_time(secs), vim.log.levels.INFO)
-end
-
-package.loaded["timer"] = M
-
+-- Countdown timer; logic lives in lua/timer.lua so its state survives config reloads
 return {
     dir = ".",
     name = "timer",
     lazy = false,
     keys = {
-        { "<leader>ts", function() M.start() end, desc = "Start timer" },
-        { "<leader>tx", function() M.stop() end, desc = "Stop timer" },
+        { "<leader>ts", function() require("timer").start() end, desc = "Start timer" },
+        { "<leader>tx", function() require("timer").stop() end, desc = "Stop timer" },
+        { "<leader>tt", function() require("timer").toggle() end, desc = "Toggle timer in statusline" },
     },
     config = function() end,
 }
