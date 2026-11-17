@@ -5,6 +5,7 @@ return {
     lazy = false,
     keys = {
         { "<leader>ts", function() require("timer").start() end, desc = "Start timer" },
+        { "<leader>tp", function() require("timer").toggle_pause() end, desc = "Pause/resume timer" },
         { "<leader>tx", function() require("timer").stop() end, desc = "Stop timer" },
         { "<leader>tt", function() require("timer").toggle() end, desc = "Toggle timer in statusline" },
     },

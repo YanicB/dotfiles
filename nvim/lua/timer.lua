@@ -4,6 +4,7 @@ local M = {}
 local timer = nil
 local end_time = nil
 local label = nil
+local paused_remaining = nil -- seconds left, set while paused
 local pinned_file = vim.fn.stdpath("state") .. "/timer_pinned"
 
 -- Parse durations like "25", "25m", "90s", "1h30m" into seconds (bare number = minutes)
@@ -30,6 +31,9 @@ local function format_time(secs)
 end
 
 local function remaining()
+    if paused_remaining then
+        return paused_remaining
+    end
     return math.max(0, end_time - os.time())
 end
 
@@ -38,17 +42,23 @@ function M.status()
     if not end_time then
         return vim.uv.fs_stat(pinned_file) and "󰔛 --:--" or ""
     end
-    local text = "󰔛 " .. format_time(remaining())
+    local icon = paused_remaining and "󰏤 " or "󰔛 "
+    local text = icon .. format_time(remaining())
     return label and (text .. " " .. label) or text
 end
 
-function M.stop(silent)
+local function stop_tick()
     if timer then
         timer:stop()
         timer:close()
         timer = nil
     end
+end
+
+function M.stop(silent)
+    stop_tick()
     end_time = nil
+    paused_remaining = nil
     label = nil
     vim.cmd.redrawstatus()
     if not silent then
@@ -60,6 +70,17 @@ local function finish()
     local msg = label and ("Timer done: " .. label) or "Timer done"
     M.stop(true)
     vim.notify(msg, vim.log.levels.WARN)
+end
+
+local function start_tick()
+    timer = vim.uv.new_timer()
+    timer:start(1000, 1000, vim.schedule_wrap(function()
+        if remaining() == 0 then
+            finish()
+        else
+            vim.cmd.redrawstatus()
+        end
+    end))
 end
 
 function M.start()
@@ -80,16 +101,28 @@ function M.start()
     end_time = os.time() + secs
     label = text ~= "" and text or nil
 
-    timer = vim.uv.new_timer()
-    timer:start(1000, 1000, vim.schedule_wrap(function()
-        if remaining() == 0 then
-            finish()
-        else
-            vim.cmd.redrawstatus()
-        end
-    end))
+    start_tick()
     vim.cmd.redrawstatus()
     vim.notify("Timer started: " .. format_time(secs), vim.log.levels.INFO)
+end
+
+-- Pause a running timer, or resume a paused one
+function M.toggle_pause()
+    if not end_time then
+        vim.notify("No timer running", vim.log.levels.WARN)
+        return
+    end
+    if paused_remaining then
+        end_time = os.time() + paused_remaining
+        paused_remaining = nil
+        start_tick()
+        vim.notify("Timer resumed", vim.log.levels.INFO)
+    else
+        paused_remaining = remaining()
+        stop_tick()
+        vim.notify("Timer paused", vim.log.levels.INFO)
+    end
+    vim.cmd.redrawstatus()
 end
 
 -- Pin the timer to the statusline, persisted across sessions
