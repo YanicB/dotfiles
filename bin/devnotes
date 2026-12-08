@@ -1,0 +1,4 @@
+#!/bin/sh
+# Open the current project's notes full-screen in nvim (used by the Rex popup)
+[ -n "$1" ] && cd "$1"
+exec nvim -c "lua require('devnotes').standalone()"

@@ -31,4 +31,13 @@ mkdir -p "$HOME/.config"
 # Neovim
 create_link "$DOTFILES_DIR/nvim" "$HOME/.config/nvim"
 
+# devnotes launcher
+mkdir -p "$HOME/.local/bin"
+create_link "$DOTFILES_DIR/bin/devnotes" "$HOME/.local/bin/devnotes"
+
+# Rex terminal
+mkdir -p "$HOME/.config/rex"
+create_link "$DOTFILES_DIR/rex/init.lua" "$HOME/.config/rex/init.lua"
+command -v rex >/dev/null && rex config reload
+
 echo "Done!"
